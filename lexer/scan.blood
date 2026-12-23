@@ -1,0 +1,168 @@
+namespace lexer
+
+pub const WORD: u32 = 0
+pub const SPACE: u32 = 1
+pub const NEWLINE: u32 = 2
+pub const SYMBOL: u32 = 3
+
+/// Every code unit above 127 is scanned as this word character.
+pub const FOLDED: u8 = '_'
+
+/// One row for each ASCII character, then an empty row for "no previous part".
+pub const PAIR_TABLE_LEN: u64 = 16512
+
+priv const NO_PREVIOUS: u32 = 128
+priv const PAIRS: [u8; 28] = b"///**/--=>::</{{${}}->???.<>"
+priv const LINE_START: u32 = 16
+priv const HAS_TAB: u32 = 32
+priv const BACKSLASH: u32 = 64
+
+/// The part kind in the low two bits and, for word characters, the shape flag above it.
+priv const CLASSES: [u8; 256] = build_classes()
+
+priv fn build_classes() -> [u8; 256] {
+    let out: [u8; 256] = [0; 256]
+    for i in 0u64..256 {
+        out[i] = class_of(i.to_u32()).to_u8()
+    }
+    out
+}
+
+priv fn class_of(code: u32) -> u32 {
+    if code >= 'a' && code <= 'z' { return WORD | 1 << 2 }
+    if code >= 'A' && code <= 'Z' { return WORD | 2 << 2 }
+    if code >= '0' && code <= '9' { return WORD | 4 << 2 }
+    if code == '_' || code > 127 { return WORD | 8 << 2 }
+    if code == 10 || code == 13 { return NEWLINE }
+    if code == 9 || code == 11 || code == 12 || code == 32 { return SPACE }
+    SYMBOL
+}
+
+/// Fill the table `scan` reads for each boundary between two parts: the pair code in the low four
+/// bits and the symbol-pair hash above it, indexed by `last << 7 | first`.
+@overflow(wrap)
+pub fn build_pairs(mut table: [u16]) {
+    for left in 0u32..128 {
+        for right in 0u32..128 {
+            let symbols = class_of(left) == SYMBOL || class_of(right) == SYMBOL
+            let hash: u32 = if symbols { 1 + ((left + 1) * 131 ^ right) % 31 } else { 0 }
+            table[(left << 7 | right).to_u64()] = (hash << 4).to_u16()
+        }
+    }
+    for right in 0u64..128 {
+        table[(NO_PREVIOUS << 7).to_u64() + right] = 0
+    }
+    for i in 0u64..14 {
+        let at = PAIRS[i * 2].to_u64() << 7 | PAIRS[i * 2 + 1].to_u64()
+        table[at] = table[at] | (i + 1).to_u16()
+    }
+}
+
+/// Replace well-formed UTF-8 in place with one ASCII byte per UTF-16 code unit, and return the unit
+/// count. A sequence never has more units than bytes, so writes stay behind the read position.
+@overflow(wrap)
+pub fn fold_utf8(mut text: [u8]) -> u64 {
+    let length = text.len()
+    let at: u64 = 0
+    let out: u64 = 0
+    while at < length {
+        // Most text is ASCII even when some of it is not, so move that 16 bytes at a time.
+        while at + 16 <= length {
+            let bytes = std.simd.u8x16.load(text, at)
+            if (bytes >= std.simd.u8x16.splat(128)).bitmask() != 0 { break }
+            std.simd.u8x16.store(bytes, mut text, out)
+            at += 16
+            out += 16
+        }
+        if at == length { break }
+        let lead = text[at]
+        if lead < 128 {
+            text[out] = lead
+            at += 1
+        } else {
+            text[out] = FOLDED
+            if lead < 224 {
+                at += 2
+            } else if lead < 240 {
+                at += 3
+            } else {
+                out += 1
+                text[out] = FOLDED
+                at += 4
+            }
+        }
+        out += 1
+    }
+    out
+}
+
+/// Split folded text into words, horizontal-space runs, single newlines and symbols. Writes two
+/// feature words and one start offset for each part, and returns the part count.
+@overflow(wrap)
+pub fn scan(text: [u8], pairs: [u16], mut features: [u32], mut starts: [u32]) -> u64 {
+    let length = text.len()
+    let at: u64 = 0
+    let count: u64 = 0
+    let line: u32 = LINE_START
+    let previous: u32 = NO_PREVIOUS
+    let pending: u32 = 0
+    while at < length {
+        let from = at
+        let first = text[at].to_u32()
+        let class = CLASSES[first.to_u64()].to_u32()
+        let kind = class & 3
+        let flags = line
+        let last = first
+        let packed = kind | first << 5
+        at += 1
+        if kind == WORD {
+            let shape = class
+            let hash: u32 = (2166136261 ^ first) * 16777619
+            let second: u32 = (0x9e3779b9 ^ first) * 2246822519
+            while at < length {
+                let next = text[at]
+                let next_class = CLASSES[next.to_u64()].to_u32()
+                if next_class & 3 != WORD { break }
+                last = next.to_u32()
+                hash = (hash ^ last) * 16777619
+                second = (second ^ last) * 2246822519
+                shape |= next_class
+                at += 1
+            }
+            packed |= (hash & 255) << 19
+            flags |= shape >> 2 | (second & 127) << 15
+            line = 0
+        } else if kind == SYMBOL {
+            if first == '\\' { flags |= BACKSLASH }
+            line = 0
+        } else if kind == SPACE {
+            if first == 9 { flags |= HAS_TAB }
+            while at < length {
+                let next = text[at]
+                if CLASSES[next.to_u64()].to_u32() != SPACE { break }
+                last = next.to_u32()
+                if last == 9 { flags |= HAS_TAB }
+                at += 1
+            }
+        } else {
+            if first == 13 && at < length && text[at] == 10 {
+                last = 10
+                at += 1
+            }
+            line = LINE_START
+        }
+        let size = at - from
+        let bucket: u32 = if size > 127 { 7 } else { 31 - size.to_u32().leading_zeros() }
+        let pair = pairs[(previous << 7 | first).to_u64()].to_u32()
+        let code = pair & 15
+        let hash = pair >> 4
+        if count > 0 { features[count * 2 - 1] = pending | code << 11 | hash << 27 }
+        features[count * 2] = packed | bucket << 2 | last << 12
+        starts[count] = from.to_u32()
+        pending = flags | code << 7 | hash << 22
+        previous = last
+        count += 1
+    }
+    if count > 0 { features[count * 2 - 1] = pending }
+    count
+}

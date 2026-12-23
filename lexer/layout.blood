@@ -1,0 +1,52 @@
+namespace lexer
+
+/// Parts in one GPU block.
+pub const BLOCK: u32 = 32
+/// Words written for each stream and for each block.
+pub const STREAM_WORDS: u64 = 6
+pub const BLOCK_WORDS: u64 = 4
+
+@derive(Copy, Eq, Show)
+pub struct Tree {
+    pub blocks: u32
+    pub nodes: u32
+}
+
+@overflow(wrap)
+priv fn block_count(parts: u32) -> u32 { (parts + BLOCK - 1) >> 5 }
+
+/// The leaves of the smallest full binary tree over `blocks` blocks.
+@overflow(wrap)
+priv fn leaves(blocks: u32) -> u32 { 1 << 32 - (blocks - 1).leading_zeros() }
+
+/// Lay out the block tree for `counts`, the parts in each request of a batch, in order.
+@overflow(wrap)
+pub fn lay_out(counts: [u32], mut streams: [u32], mut blocks: [u32]) -> Tree {
+    let block: u32 = 0
+    let node: u32 = 0
+    let start: u32 = 0
+    for stream in 0..counts.len() {
+        let parts = counts[stream]
+        let count = block_count(parts)
+        let power = leaves(count)
+        let at = stream * STREAM_WORDS
+        streams[at] = start
+        streams[at + 1] = parts
+        streams[at + 2] = block
+        streams[at + 3] = count
+        streams[at + 4] = node
+        streams[at + 5] = power
+        for index in 0..count {
+            let offset = index << 5
+            let to = block.to_u64() * BLOCK_WORDS
+            blocks[to] = start + offset
+            blocks[to + 1] = std.num.min(BLOCK, parts - offset)
+            blocks[to + 2] = stream.to_u32()
+            blocks[to + 3] = index
+            block += 1
+        }
+        node += power * 2 - 1
+        start += parts
+    }
+    Tree { blocks: block, nodes: node }
+}

@@ -1,0 +1,4 @@
+.blood/
+build/
+dist/
+node_modules/

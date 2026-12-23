@@ -1,0 +1,28 @@
+{
+  "name": "blood-gpu-lexer",
+  "version": "0.0.0",
+  "private": true,
+  "description": "gpu-lexer with its CPU half written in Blood and compiled to WebAssembly",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/celeroncoder/blood-gpu-lexer.git"
+  },
+  "type": "module",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "build": "node scripts/build.js",
+    "test": "npm run test:blood && npm run build && npm run test:kernel && npm run test:browser",
+    "test:blood": "node scripts/blood.js test --release",
+    "test:kernel": "node --test test/*.test.js",
+    "test:browser": "node test/browser.js",
+    "bench": "npm run build && node bench/run.js",
+    "demo": "npm run build && node demo/serve.js",
+    "report": "node bench/report.js"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.10",
+    "puppeteer-core": "^24.0.0"
+  }
+}

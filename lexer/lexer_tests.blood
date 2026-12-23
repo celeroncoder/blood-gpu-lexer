@@ -1,0 +1,104 @@
+// Expected feature words come from the original's prepareTreeSource. The JavaScript tests compare
+// the compiled module with the original over far more input; these pin each piece on its own.
+namespace lexer
+
+struct Parts {
+    features: Vec<u32>
+    starts: Vec<u32>
+}
+
+priv fn zeros(n: u64) -> Vec<u32> {
+    let out: Vec<u32> = []
+    for _i in 0..n { out.push(0) }
+    out
+}
+
+priv fn split(source: str) -> Parts {
+    let text = std.bytes.of_str(source)
+    let pairs: Vec<u16> = []
+    for _i in 0..PAIR_TABLE_LEN { pairs.push(7) }
+    build_pairs(mut pairs)
+    let length = fold_utf8(mut text)
+    let features = zeros(length * 2)
+    let starts = zeros(length)
+    let count = scan(text.view_of()[0..length], pairs, mut features, mut starts)
+    features.truncate(count * 2)
+    starts.truncate(count)
+    Parts { features, starts }
+}
+
+priv fn folded(source: str) -> str {
+    let text = std.bytes.of_str(source)
+    let length = fold_utf8(mut text)
+    text.truncate(length)
+    std.text.from_utf8(text) ?? "not UTF-8"
+}
+
+priv fn same(actual: Vec<u32>, expected: [u32]) -> bool { actual.view_of().eq(expected) }
+
+test "folds each UTF-16 code unit above 127 into an underscore" {
+    assert folded("") == ""
+    assert folded("plain") == "plain"
+    assert folded("café!") == "caf_!"
+    assert folded("漢字x") == "__x"
+    assert folded("👍a👍") == "__a__"
+    assert folded("sixteen bytes ok, é then sixteen more bytes") == "sixteen bytes ok, _ then sixteen more bytes"
+}
+
+test "keeps words, spaces and CRLF whole but splits every symbol" {
+    let parts = split("wsl:$${fp}\r\n café++")
+    assert same(parts.starts, [0, 3, 4, 5, 6, 8, 9, 11, 12, 16, 17])
+    assert same(parts.features, [
+        0x44ecee4, 0x603e8011, 0x3a743, 0x73000000, 0x24483, 0x73804800, 0x7bf63, 0xdb800480,
+        0x65f0cc4, 0x5eef8001, 0x7dfa3, 0x62c00000, 0xa1a6, 0x3000000, 0x20401, 0x10,
+        0x35fc68, 0x8010019, 0x2b563, 0x58400000, 0x2b563, 0x2c00000,
+    ])
+}
+
+test "marks tabs, backslashes and line starts, and splits CR from CRLF" {
+    let parts = split("\t\\a1_\r\r\n  Zz//")
+    assert same(parts.starts, [0, 1, 2, 5, 6, 8, 10, 12, 13])
+    assert same(parts.features, [
+        0x9121, 0x70000030, 0x5cb83, 0x1b800050, 0x345fc24, 0xc0000d, 0xd1a2, 0x0,
+        0xa1a6, 0x10, 0x20405, 0x10, 0x4afab44, 0x30048013, 0x2f5e3, 0x61800800,
+        0x2f5e3, 0x3000080,
+    ])
+}
+
+test "an empty source has no parts" {
+    let parts = split("")
+    assert parts.starts.is_empty() && parts.features.is_empty()
+}
+
+test "lays out one tree for each request" {
+    let streams = zeros(12)
+    let blocks = zeros(44)
+    let tree = lay_out([300, 10], mut streams, mut blocks)
+    assert tree == Tree { blocks: 11, nodes: 32 }
+    assert same(streams, [0, 300, 0, 10, 0, 16, 300, 10, 10, 1, 31, 1])
+    assert blocks.view_of()[0..12].eq([0, 32, 0, 0, 32, 32, 0, 1, 64, 32, 0, 2])
+    assert blocks.view_of()[36..44].eq([288, 12, 0, 9, 300, 10, 1, 0])
+}
+
+test "merges equal classes, keeps the lowest confidence and names unknown classes plain" {
+    let labels: [u8; 6] = [0xf4, 0x24, 0x94, 0x8f, 0x30, 0xf1]
+    let starts: [u32; 6] = [0, 2, 3, 7, 8, 9]
+    let spans = zeros(14)
+    assert merge(labels, starts, 0, NO_SPAN, mut spans) == 3
+    assert spans.view_of()[0..6].eq([0, 0x24, 7, 0x30, 9, 0xf1])
+}
+
+test "an open span continues into the next labels" {
+    let spans = zeros(6)
+    assert merge([0x31, 0xf2], [40, 44], 10, 0x51, mut spans) == 2
+    assert spans.view_of()[0..4].eq([10, 0x31, 44, 0xf2])
+    assert merge([0x33], [40], 10, 0x51, mut spans) == 2
+    assert spans.view_of()[0..4].eq([10, 0x51, 40, 0x33])
+}
+
+test "decodes zigzag weight symbols" {
+    let out: [f32; 8] = [0.0; 8]
+    decode_weights(b"ABCZa09_", 0.5, mut out)
+    let expected: [f32; 8] = [0.0, -0.5, 0.5, -6.5, 6.5, 13.0, -15.5, -16.0]
+    for i in 0u64..8 { assert out[i] == expected[i] }
+}

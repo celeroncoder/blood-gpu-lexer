@@ -1,0 +1,37 @@
+namespace lexer
+
+/// The open label before the first part of a source.
+pub const NO_SPAN: u32 = 0xffff_ffff
+
+/// Merge neighboring parts of one class. Each label byte holds the class in its low four bits and a
+/// confidence level in its high four; a span keeps the lowest level among its parts.
+///
+/// Writes a start offset and a label for each span and returns how many it wrote. The last one is
+/// still open: pass its two words back as `open_start` and `open_label` with the next labels.
+@overflow(wrap)
+pub fn merge(labels: [u8], starts: [u32], open_start: u32, open_label: u32, mut spans: [u32]) -> u64 {
+    let count: u64 = 0
+    let start = open_start
+    let label = open_label
+    for i in 0..starts.len() {
+        let raw = labels[i].to_u32()
+        let next = if raw & 15 > 8 { raw & 0xf0 } else { raw }
+        if next & 15 == label & 15 {
+            if next < label { label = next }
+        } else {
+            if label != NO_SPAN {
+                spans[count * 2] = start
+                spans[count * 2 + 1] = label
+                count += 1
+            }
+            start = starts[i]
+            label = next
+        }
+    }
+    if label != NO_SPAN {
+        spans[count * 2] = start
+        spans[count * 2 + 1] = label
+        count += 1
+    }
+    count
+}

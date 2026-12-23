@@ -1,0 +1,4 @@
+vendor/** linguist-vendored
+bench/results.json linguist-generated
+docs/results.md linguist-generated
+docs/images/*.svg linguist-generated

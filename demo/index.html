@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>blood-gpu-lexer</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    color-scheme: light dark;
+    --text: light-dark(#1f2328, #e6e8eb);
+    --muted: light-dark(#667079, #929ba5);
+    --line: light-dark(#d9dde1, #30363d);
+    --page: light-dark(#ffffff, #0f1215);
+    --code: light-dark(#f6f7f8, #161a1f);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0 auto; padding: 32px 24px; max-width: 1200px; min-height: 100vh;
+    display: flex; flex-direction: column; gap: 16px;
+    background: var(--page); color: var(--text); font: 15px/1.5 system-ui, sans-serif;
+  }
+  h1 { margin: 0; font-size: 20px; }
+  p { margin: 0; color: var(--muted); }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+  #status { margin-left: auto; font-variant-numeric: tabular-nums; }
+  select, button { font: inherit; color: inherit; background: var(--code); border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; }
+  main { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; min-height: 420px; }
+  textarea, pre {
+    margin: 0; padding: 14px; overflow: auto; border: 1px solid var(--line); border-radius: 8px;
+    background: var(--code); color: inherit; font: 13px/1.55 ui-monospace, Menlo, monospace; tab-size: 2; white-space: pre;
+  }
+  textarea { resize: none; }
+  @media (max-width: 760px) { main { grid-template-columns: 1fr; grid-auto-rows: 320px; } }
+  .comment { color: light-dark(#6a737d, #8b949e); }
+  .string { color: light-dark(#0a6e4f, #7fd1a8); }
+  .number, .constant { color: light-dark(#a04900, #f0a868); }
+  .keyword { color: light-dark(#b3203f, #ff8090); }
+  .type { color: light-dark(#6b3fc4, #c4a5ff); }
+  .function { color: light-dark(#0b5cc0, #7db7ff); }
+  .operator { color: var(--muted); }
+</style>
+</head>
+<body>
+  <div>
+    <h1>blood-gpu-lexer</h1>
+    <p>gpu-lexer's shaders and weights, with the CPU half written in Blood. Edit the code on the left.</p>
+  </div>
+  <div class="bar">
+    <label>Sample <select id="sample"></select></label>
+    <button id="compare">Compare with the original</button>
+    <span id="status" role="status">Starting…</span>
+  </div>
+  <main>
+    <textarea id="source" spellcheck="false" autocapitalize="off" aria-label="Source code"></textarea>
+    <pre id="output" aria-label="Highlighted code"></pre>
+  </main>
+  <script type="module" src="demo.js"></script>
+</body>
+</html>

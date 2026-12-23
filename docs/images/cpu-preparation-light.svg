@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 648" width="860" height="648" role="img" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif"><title>CPU preparation inside those calls</title>
+<text x="16" y="28" fill="#1f2328" font-size="17" text-anchor="start" font-weight="600">CPU preparation inside those calls</text>
+<text x="16" y="48" fill="#59636e" font-size="13" text-anchor="start" font-weight="400">Time relative to the original, shorter is faster. Line on Blood's bar: 95% interval. Labels: median ms.</text>
+<rect x="170" y="64" width="12.0" height="12" rx="2" fill="#8c959f"/>
+<text x="188" y="74" fill="#1f2328" font-size="13" text-anchor="start" font-weight="400">Original</text>
+<rect x="269.6" y="64" width="12.0" height="12" rx="2" fill="#d29922"/>
+<text x="287.6" y="74" fill="#1f2328" font-size="13" text-anchor="start" font-weight="400">JS control</text>
+<rect x="383.6" y="64" width="12.0" height="12" rx="2" fill="#c0262d"/>
+<text x="401.6" y="74" fill="#1f2328" font-size="13" text-anchor="start" font-weight="400">Blood</text>
+<line x1="170" x2="170" y1="88" y2="616" stroke="#d8dee4"/>
+<text x="170" y="634" fill="#59636e" font-size="12" text-anchor="middle" font-weight="400">0%</text>
+<line x1="278" x2="278" y1="88" y2="616" stroke="#d8dee4"/>
+<text x="278" y="634" fill="#59636e" font-size="12" text-anchor="middle" font-weight="400">25%</text>
+<line x1="386" x2="386" y1="88" y2="616" stroke="#d8dee4"/>
+<text x="386" y="634" fill="#59636e" font-size="12" text-anchor="middle" font-weight="400">50%</text>
+<line x1="494" x2="494" y1="88" y2="616" stroke="#d8dee4"/>
+<text x="494" y="634" fill="#59636e" font-size="12" text-anchor="middle" font-weight="400">75%</text>
+<line x1="602" x2="602" y1="88" y2="616" stroke="#d8dee4" stroke-width="2"/>
+<text x="602" y="634" fill="#59636e" font-size="12" text-anchor="middle" font-weight="400">100%</text>
+<line x1="710" x2="710" y1="88" y2="616" stroke="#d8dee4"/>
+<text x="710" y="634" fill="#59636e" font-size="12" text-anchor="middle" font-weight="400">125%</text>
+<text x="158" y="127" fill="#1f2328" font-size="13" text-anchor="end" font-weight="400">10 × three.min.js</text>
+<rect x="170" y="96" width="432.0" height="14" rx="2" fill="#8c959f"/>
+<text x="609" y="107.5" fill="#59636e" font-size="12" text-anchor="start" font-weight="400">31.4</text>
+<rect x="170" y="113" width="345.6" height="14" rx="2" fill="#d29922"/>
+<text x="522.6275071633238" y="124.5" fill="#59636e" font-size="12" text-anchor="start" font-weight="400">25.1</text>
+<rect x="170" y="130" width="203.4" height="14" rx="2" fill="#c0262d"/>
+<path d="M369.7 133v8m0-4H376.6m0-4v8" stroke="#1f2328" fill="none" stroke-width="1.5"/>
+<text x="383.58239999999995" y="141.5" fill="#1f2328" font-size="12" text-anchor="start" font-weight="600">14.8 · −52.9%</text>
+<text x="158" y="193" fill="#1f2328" font-size="13" text-anchor="end" font-weight="400">three.min.js</text>
+<rect x="170" y="162" width="432.0" height="14" rx="2" fill="#8c959f"/>
+<text x="609" y="173.5" fill="#59636e" font-size="12" text-anchor="start" font-weight="400">4.42</text>
+<rect x="170" y="179" width="415.5" height="14" rx="2" fill="#d29922"/>
+<text x="592.5019004524886" y="190.5" fill="#59636e" font-size="12" text-anchor="start" font-weight="400">4.25</text>
+<rect x="170" y="196" width="301.2" height="14" rx="2" fill="#c0262d"/>
+<path d="M466.6 199v8m0-4H477.5m0-4v8" stroke="#1f2328" fill="none" stroke-width="1.5"/>
+<text x="484.49760000000003" y="207.5" fill="#1f2328" font-size="12" text-anchor="start" font-weight="600">3.08 · −30.3%</text>
+<text x="158" y="259" fill="#1f2328" font-size="13" text-anchor="end" font-weight="400">35 files at once</text>
+<rect x="170" y="228" width="432.0" height="14" rx="2" fill="#8c959f"/>
+<text x="609" y="239.5" fill="#59636e" font-size="12" text-anchor="start" font-weight="400">3.44</text>
+<rect x="170" y="245" width="403.8" height="14" rx="2" fill="#d29922"/>
+<text x="580.7870894677236" y="256.5" fill="#59636e" font-size="12" text-anchor="start" font-weight="400">3.22</text>
+<rect x="170" y="262" width="304.4" height="14" rx="2" fill="#c0262d"/>
+<path d="M469.2 265v8m0-4H480.2m0-4v8" stroke="#1f2328" fill="none" stroke-width="1.5"/>
+<text x="487.176" y="273.5" fill="#1f2328" font-size="12" text-anchor="start" font-weight="600">2.43 · −29.5%</text>
+<text x="158" y="325" fill="#1f2328" font-size="13" text-anchor="end" font-weight="400">Prisma, 101 KB</text>
+<rect x="170" y="294" width="432.0" height="14" rx="2" fill="#8c959f"/>
+<text x="609" y="305.5" fill="#59636e" font-size="12" text-anchor="start" font-weight="400">0.705</text>
+<rect x="170" y="311" width="448.9" height="14" rx="2" fill="#d29922"/>
+<text x="625.8510638297873" y="322.5" fill="#59636e" font-size="12" text-anchor="start" font-weight="400">0.733</text>
+<rect x="170" y="328" width="314.0" height="14" rx="2" fill="#c0262d"/>
+<path d="M471.5 331v8m0-4H495.9m0-4v8" stroke="#1f2328" fill="none" stroke-width="1.5"/>
+<text x="502.9008" y="339.5" fill="#1f2328" font-size="12" text-anchor="start" font-weight="600">0.512 · −27.3%</text>
+<text x="158" y="391" fill="#1f2328" font-size="13" text-anchor="end" font-weight="400">Visual Basic, 32 KB</text>
+<rect x="170" y="360" width="432.0" height="14" rx="2" fill="#8c959f"/>
+<text x="609" y="371.5" fill="#59636e" font-size="12" text-anchor="start" font-weight="400">0.280</text>
+<rect x="170" y="377" width="570.9" height="14" rx="2" fill="#d29922"/>
+<text x="747.8571428571429" y="388.5" fill="#59636e" font-size="12" text-anchor="start" font-weight="400">0.370</text>
+<rect x="170" y="394" width="470.6" height="14" rx="2" fill="#c0262d"/>
+<path d="M617.2 397v8m0-4H667.6m0-4v8" stroke="#1f2328" fill="none" stroke-width="1.5"/>
+<text x="674.5776" y="405.5" fill="#1f2328" font-size="12" text-anchor="start" font-weight="600">0.305 · +8.9%</text>
+<text x="158" y="457" fill="#1f2328" font-size="13" text-anchor="end" font-weight="400">CoffeeScript, 13 KB</text>
+<rect x="170" y="426" width="432.0" height="14" rx="2" fill="#8c959f"/>
+<text x="609" y="437.5" fill="#59636e" font-size="12" text-anchor="start" font-weight="400">0.140</text>
+<rect x="170" y="443" width="540.0" height="14" rx="2" fill="#d29922"/>
+<text x="716.9999999999999" y="454.5" fill="#59636e" font-size="12" text-anchor="start" font-weight="400">0.175</text>
+<rect x="170" y="460" width="393.4" height="14" rx="2" fill="#c0262d"/>
+<path d="M555.7 463v8m0-4H586.0m0-4v8" stroke="#1f2328" fill="none" stroke-width="1.5"/>
+<text x="593.016" y="471.5" fill="#1f2328" font-size="12" text-anchor="start" font-weight="600">0.128 · −8.9%</text>
+<text x="158" y="523" fill="#1f2328" font-size="13" text-anchor="end" font-weight="400">TOML, 5 KB</text>
+<rect x="170" y="492" width="432.0" height="14" rx="2" fill="#8c959f"/>
+<text x="609" y="503.5" fill="#59636e" font-size="12" text-anchor="start" font-weight="400">0.0800</text>
+<rect x="170" y="509" width="418.5" height="14" rx="2" fill="#d29922"/>
+<text x="595.5" y="520.5" fill="#59636e" font-size="12" text-anchor="start" font-weight="400">0.0775</text>
+<rect x="170" y="526" width="243.0" height="14" rx="2" fill="#c0262d"/>
+<path d="M405.7 529v8m0-4H429.2m0-4v8" stroke="#1f2328" fill="none" stroke-width="1.5"/>
+<text x="436.2" y="537.5" fill="#1f2328" font-size="12" text-anchor="start" font-weight="600">0.0450 · −43.8%</text>
+<text x="158" y="589" fill="#1f2328" font-size="13" text-anchor="end" font-weight="400">GraphQL, 1 KB</text>
+<rect x="170" y="558" width="432.0" height="14" rx="2" fill="#8c959f"/>
+<text x="609" y="569.5" fill="#59636e" font-size="12" text-anchor="start" font-weight="400">0.0300</text>
+<rect x="170" y="575" width="432.0" height="14" rx="2" fill="#d29922"/>
+<text x="609" y="586.5" fill="#59636e" font-size="12" text-anchor="start" font-weight="400">0.0300</text>
+<rect x="170" y="592" width="432.0" height="14" rx="2" fill="#c0262d"/>
+<path d="M602.0 595v8m0-4H688.4m0-4v8" stroke="#1f2328" fill="none" stroke-width="1.5"/>
+<text x="695.4" y="603.5" fill="#1f2328" font-size="12" text-anchor="start" font-weight="400">0.0300 · no clear change</text>
+</svg>

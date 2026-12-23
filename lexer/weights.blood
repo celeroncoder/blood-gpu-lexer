@@ -1,0 +1,20 @@
+namespace lexer
+
+/// Expand base64url weight symbols into the float values the shader reads. A symbol's index is a
+/// zigzag code: even for `index / 2`, odd for `-(index + 1) / 2`.
+@overflow(wrap)
+pub fn decode_weights(symbols: [u8], scale: f64, mut out: [f32]) {
+    for i in 0..symbols.len() {
+        let value = symbol_index(symbols[i].to_i32())
+        let signed = value >> 1 ^ -(value & 1)
+        out[i] = (signed.to_f64() * scale).to_f32()
+    }
+}
+
+@inline
+priv fn symbol_index(code: i32) -> i32 {
+    if code >= 'a' { return code - 71 }
+    if code >= 'A' && code <= 'Z' { return code - 65 }
+    if code >= '0' && code <= '9' { return code + 4 }
+    if code == '-' { 62 } else { 63 }
+}

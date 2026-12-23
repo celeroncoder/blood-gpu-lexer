@@ -1,0 +1,10 @@
+/// The CPU half of gpu-lexer: source splitting, feature packing, tree layout, weight decoding and
+/// span merging. Built for freestanding wasm32; the JavaScript host owns every buffer.
+Package {
+    name: "blood-gpu-lexer"
+    src: "lexer"
+    entry: "lexer.root"
+    caps: []
+    test_caps: []
+    ffi: Ffi { symbols: ["lexer_*"] }
+}

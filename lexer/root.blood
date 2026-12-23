@@ -1,0 +1,49 @@
+namespace lexer
+
+@export("lexer_init")
+pub fn export_init(mut pairs: [u16]) { build_pairs(mut pairs) }
+
+@export("lexer_fold")
+pub fn export_fold(mut text: [u8]) -> u32 { fold_utf8(mut text).to_u32() }
+
+@export("lexer_scan")
+pub fn export_scan(text: [u8], pairs: [u16], mut features: [u32], mut starts: [u32]) -> u32 {
+    scan(text, pairs, mut features, mut starts).to_u32()
+}
+
+/// Writes the block count and the node count to `tree`.
+@export("lexer_lay_out")
+pub fn export_lay_out(counts: [u32], mut streams: [u32], mut blocks: [u32], mut tree: [u32]) {
+    let made = lay_out(counts, mut streams, mut blocks)
+    tree[0] = made.blocks
+    tree[1] = made.nodes
+}
+
+@export("lexer_merge")
+pub fn export_merge(labels: [u8], starts: [u32], open_start: u32, open_label: u32, mut spans: [u32]) -> u32 {
+    merge(labels, starts, open_start, open_label, mut spans).to_u32()
+}
+
+@export("lexer_weights")
+pub fn export_weights(symbols: [u8], scale: f64, mut out: [f32]) { decode_weights(symbols, scale, mut out) }
+
+/// Keeps every export in the module: a cdylib only includes what its entry reaches.
+@export("lexer_root")
+pub fn root(flag: u32) -> u32 {
+    if flag == 1 {
+        let bytes: [u8; 1] = [0]
+        let pairs: [u16; 1] = [0]
+        let words: [u32; 1] = [0]
+        let more: [u32; 1] = [0]
+        let tree: [u32; 2] = [0; 2]
+        let floats: [f32; 1] = [0.0]
+        export_init(mut pairs)
+        let a = export_fold(mut bytes)
+        let b = export_scan(bytes, pairs, mut words, mut more)
+        export_lay_out([1], mut words, mut more, mut tree)
+        let c = export_merge(bytes, words, 0, NO_SPAN, mut more)
+        export_weights(bytes, 1.0, mut floats)
+        return a + b + c + tree[0]
+    }
+    0
+}

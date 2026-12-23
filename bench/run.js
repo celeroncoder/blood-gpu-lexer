@@ -62,8 +62,11 @@ async function alternate(count, sample) {
   for (let round = 0; round < count; round++) {
     for (const version of ORDERS[round % ORDERS.length]) results[version].push(await sample(version));
   }
-  const counts = new Set(Object.values(results).flat().map(({ count }) => count));
+  // Rounding differs slightly from the original's, so its count may too; test/browser.js says by how much.
+  const counts = new Set([...results.control, ...results.blood].map(({ count }) => count));
   if (counts.size > 1) throw new Error(`span counts differ: ${[...counts]}`);
+  const [spans] = counts;
+  if (results.original.some((sample) => Math.abs(sample.count / spans - 1) > 0.001)) throw new Error("the original's spans differ");
   return results;
 }
 

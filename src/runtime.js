@@ -1,9 +1,7 @@
-// WebGPU host for gpu-lexer's shaders. The passes, buffers, bindings and
-// readback chunks are the original runtime's (vendor/gpu-lexer/src/gpu.js);
-// everything the original computes on the CPU comes from the Blood kernel.
+// WebGPU host for shader.wgsl. Batching, buffer growth and readback chunks follow the original's
+// runtime (vendor/gpu-lexer/src/gpu.js); everything it computes on the CPU comes from the kernel.
 
-import { createPromotedShader, TREE_ENTRY_POINTS } from "../vendor/gpu-lexer/src/shader.min.generated.js";
-import { TREE_HIDDEN_SIZE as HIDDEN_SIZE } from "../vendor/gpu-lexer/src/constants.js";
+import { SHADER } from "../build/shader.js";
 import { appendSpans, newRun } from "./spans.js";
 
 const MAP_READ = 1;
@@ -14,67 +12,83 @@ const STORAGE = 128;
 const MAX_BATCH_PARTS = 16_384;
 const CHUNK_MIN_BLOCKS = 4096;
 
+// Slots are the shader's binding numbers.
 const FEATURES = 0;
 const LABELS = 1;
 const PARAMS = 2;
 const STREAMS = 3;
 const BLOCKS = 4;
-const LEAF_STATES = 5;
-const TREE_UP = 6;
-const SCRATCH = 7;
-const NEIGHBORS = 8;
-const WEIGHT_VALUES = 9;
+const MATRICES = 5;
+const VECTORS = 6;
+const LEAVES = 7;
+const UP = 8;
+const SCRATCH = 9;
+const CONTEXTS = 10;
 // One slot for each of up to eight readback chunks.
-const READBACK = 10;
+const READBACK = 11;
 
-// [binding, buffer] for each pipeline, in entry point order.
-const BINDINGS = [
-  [[0, FEATURES], [2, PARAMS], [9, BLOCKS], [12, NEIGHBORS]],
-  [[2, PARAMS], [3, STREAMS], [12, NEIGHBORS]],
-  [[0, FEATURES], [2, PARAMS], [3, STREAMS], [4, WEIGHT_VALUES], [9, BLOCKS], [11, SCRATCH], [12, NEIGHBORS]],
-  [[2, PARAMS], [3, STREAMS], [11, SCRATCH]],
-  [[0, FEATURES], [2, PARAMS], [3, STREAMS], [4, WEIGHT_VALUES], [5, LEAF_STATES], [6, TREE_UP],
-    [9, BLOCKS], [11, SCRATCH], [12, NEIGHBORS]],
-  [[2, PARAMS], [3, STREAMS], [4, WEIGHT_VALUES], [6, TREE_UP], [11, SCRATCH]],
-  [[0, FEATURES], [1, LABELS], [2, PARAMS], [4, WEIGHT_VALUES], [13, WEIGHT_VALUES], [3, STREAMS],
-    [5, LEAF_STATES], [9, BLOCKS], [11, SCRATCH]],
-];
+const ENTRY_POINTS = {
+  localize: [FEATURES, PARAMS, STREAMS, BLOCKS, MATRICES, VECTORS, LEAVES],
+  summarize: [PARAMS, BLOCKS, MATRICES, VECTORS, LEAVES, SCRATCH],
+  carry: [PARAMS, STREAMS, SCRATCH],
+  contextualize: [PARAMS, BLOCKS, MATRICES, VECTORS, LEAVES, SCRATCH],
+  root: [PARAMS, STREAMS, BLOCKS, VECTORS, LEAVES, UP],
+  span_stream: [PARAMS, STREAMS, VECTORS, UP, SCRATCH],
+  descend: [PARAMS, STREAMS, BLOCKS, VECTORS, LEAVES, SCRATCH, CONTEXTS],
+  classify: [LABELS, PARAMS, BLOCKS, MATRICES, VECTORS, LEAVES, CONTEXTS],
+};
 
-export function createRuntime(kernel, weightSymbols, weightRanges) {
+export function createRuntime(createKernel, symbols, halves, ranges) {
   const gpu = globalThis.navigator?.gpu;
   let device;
-  let useF16;
-  let initializing;
+  let starting;
+  let compiling;
   let pipelines;
+  let kernel;
   let bindGroups;
   const buffers = [];
   const params = new Uint32Array(4);
   // Sources are split into the open batch while the other one is on the GPU.
   const createBatch = () => ({ parts: kernel.createParts(), requests: [] });
-  let open = createBatch();
-  let idle = createBatch();
+  let open;
+  let idle;
   let scheduled = false;
   let flushing = false;
 
-  async function initialize() {
-    const adapter = await gpu?.requestAdapter();
-    if (!adapter) throw new Error("WebGPU unavailable");
-    useF16 = adapter.features.has("shader-f16");
-    const requiredLimits = {};
-    for (const name of ["maxBufferSize", "maxStorageBufferBindingSize"]) {
-      requiredLimits[name] = adapter.limits[name];
+  /** Settles once the shaders are compiling, so that everything else in a first call overlaps that. */
+  async function start() {
+    if (!device) {
+      const adapter = await gpu?.requestAdapter();
+      if (!adapter) throw new Error("WebGPU unavailable");
+      const requiredLimits = {};
+      for (const name of ["maxBufferSize", "maxStorageBufferBindingSize"]) {
+        requiredLimits[name] = adapter.limits[name];
+      }
+      device = await adapter.requestDevice({ requiredLimits });
     }
-    device = await adapter.requestDevice({
-      requiredFeatures: useF16 ? ["shader-f16"] : [],
-      requiredLimits,
-    });
-    const module = device.createShaderModule({ code: createPromotedShader(useF16) });
-    pipelines = await Promise.all(Array.from(TREE_ENTRY_POINTS, (entryPoint) =>
+    const module = device.createShaderModule({ code: SHADER });
+    compiling = Promise.all(Object.keys(ENTRY_POINTS).map((entryPoint) =>
       device.createComputePipelineAsync({ layout: "auto", compute: { module, entryPoint } })));
-    const weights = kernel.weights(weightSymbols, weightRanges);
-    const buffer = device.createBuffer({ size: weights.byteLength, usage: STORAGE | COPY_DST });
-    device.queue.writeBuffer(buffer, 0, weights);
-    buffers[WEIGHT_VALUES] = { buffer, size: buffer.size, used: buffer.size };
+    // `run` reports a failure; the next call starts over.
+    compiling.catch(() => { starting = undefined; });
+    if (kernel) return;
+    kernel = createKernel();
+    open = createBatch();
+    idle = createBatch();
+  }
+
+  function uploadWeights() {
+    const [matrices, vectors] = kernel.weights(symbols, halves, ranges);
+    // The last tensor is only ever used through a sigmoid.
+    for (let index = vectors.length - 384; index < vectors.length; index++) {
+      vectors[index] = 1 / (1 + Math.exp(-vectors[index]));
+    }
+    upload(MATRICES, matrices);
+    upload(VECTORS, vectors);
+  }
+
+  function upload(slot, data) {
+    device.queue.writeBuffer(ensureBuffer(slot, data.byteLength, STORAGE | COPY_DST), 0, data);
   }
 
   function ensureBuffer(slot, minimum, usage) {
@@ -97,42 +111,41 @@ export function createRuntime(kernel, weightSymbols, weightRanges) {
   }
 
   function createBindGroups() {
-    return BINDINGS.map((entries, index) => device.createBindGroup({
+    return Object.values(ENTRY_POINTS).map((slots, index) => device.createBindGroup({
       layout: pipelines[index].getBindGroupLayout(0),
-      entries: entries.map(([binding, slot]) => ({
-        binding, resource: { buffer: buffers[slot].buffer, size: buffers[slot].used },
+      entries: slots.map((binding) => ({
+        binding, resource: { buffer: buffers[binding].buffer, size: buffers[binding].used },
       })),
     }));
   }
 
   /** Classify a batch, passing the labels of parts [from, to) to `consume` as they arrive. */
   async function run(parts, counts, consume) {
-    await (initializing ??= initialize().catch((error) => {
-      initializing = undefined;
-      throw error;
-    }));
+    if (compiling) {
+      // Uploading takes a moment too, so do it while the compiler is busy.
+      if (!buffers[VECTORS]) uploadWeights();
+      pipelines = await compiling;
+      compiling = undefined;
+    }
     const partCount = parts.count;
     const streamCount = counts.length;
     const labelBytes = (partCount + 3) & ~3;
-    const valueBytes = useF16 ? 2 : 4;
-    const { streams, blocks, blockCount, nodeCount } = kernel.layOut(counts);
+    const { streams, blocks, blockCount, nodeCount } = kernel.layOut(counts, parts);
     // Read now: the scratch region that holds the layout is reused once this function yields.
-    const firstPart = (block) => blocks[block * 4];
-    const upload = (slot, data) =>
-      device.queue.writeBuffer(ensureBuffer(slot, data.byteLength, STORAGE | COPY_DST), 0, data);
+    const firstPart = (block) => blocks[block * 8];
     upload(FEATURES, parts.features);
     upload(STREAMS, streams);
     upload(BLOCKS, blocks);
     const labelBuffer = ensureBuffer(LABELS, labelBytes, STORAGE | COPY_SRC | COPY_DST);
     const paramsBuffer = ensureBuffer(PARAMS, 16, UNIFORM | COPY_DST);
-    ensureBuffer(LEAF_STATES, partCount * HIDDEN_SIZE * valueBytes, STORAGE);
-    ensureBuffer(TREE_UP, nodeCount * HIDDEN_SIZE * valueBytes, STORAGE);
-    ensureBuffer(SCRATCH, Math.max(blockCount * HIDDEN_SIZE * 16, nodeCount * HIDDEN_SIZE * 4), STORAGE);
-    ensureBuffer(NEIGHBORS, blockCount * 8, STORAGE);
+    ensureBuffer(LEAVES, partCount * 64, STORAGE);
+    ensureBuffer(UP, nodeCount * 64, STORAGE);
+    ensureBuffer(SCRATCH, Math.max(blockCount * 512, nodeCount * 128), STORAGE);
     // A large batch classifies its blocks in up to eight chunks, each with its
     // own readback, so the spans of one chunk are rebuilt while the GPU
     // classifies the next.
     const chunkBlocks = Math.max(CHUNK_MIN_BLOCKS, (blockCount + 7) >> 3);
+    ensureBuffer(CONTEXTS, Math.min(partCount, chunkBlocks * 32) * 64, STORAGE);
     const chunks = [];
     try {
       const groups = bindGroups ??= createBindGroups();
@@ -152,17 +165,17 @@ export function createRuntime(kernel, weightSymbols, weightRanges) {
         const readBuffer = ensureBuffer(READBACK + chunks.length, bytes, MAP_READ | COPY_DST);
         // The first submission also runs every earlier pass, which needs the
         // whole block count; later chunks stop at their own end.
-        params.set([streamCount, first, first ? end : blockCount, nodeCount]);
+        params.set([streamCount, first, first ? end : blockCount, from]);
         device.queue.writeBuffer(paramsBuffer, 0, params);
         const encoder = device.createCommandEncoder();
         // The previous chunk has already copied out its share of a boundary word.
         encoder.clearBuffer(labelBuffer, word, bytes);
         pass = encoder.beginComputePass();
         if (!first) {
-          [(blockCount + 63) >> 6, streamCount, blockCount, streamCount * 4, blockCount, streamCount]
-            .forEach((count, index) => encode(index, count));
+          [blockCount, blockCount, streamCount * 2, blockCount, blockCount, streamCount].forEach((count, index) => encode(index, count));
         }
         encode(6, end - first);
+        encode(7, end - first);
         pass.end();
         encoder.copyBufferToBuffer(labelBuffer, word, readBuffer, 0, bytes);
         device.queue.submit([encoder.finish()]);
@@ -180,8 +193,14 @@ export function createRuntime(kernel, weightSymbols, weightRanges) {
     }
   }
 
-  function parse(source) {
+  async function parse(source) {
     if (!source.length) return [];
+    if (!pipelines) {
+      await (starting ??= start().catch((error) => {
+        starting = undefined;
+        throw error;
+      }));
+    }
     const count = open.parts.add(source);
     const promise = new Promise((resolve, reject) => {
       open.requests.push({ count, length: source.length, state: newRun(), resolve, reject });

@@ -5,6 +5,7 @@ namespace lexer
 struct Parts {
     features: Vec<u32>
     starts: Vec<u32>
+    styled: Vec<u32>
 }
 
 priv fn zeros(n: u64) -> Vec<u32> {
@@ -21,10 +22,11 @@ priv fn split(source: str) -> Parts {
     let length = fold_utf8(mut text)
     let features = zeros(length * 2)
     let starts = zeros(length)
-    let count = scan(text.view_of()[0..length], pairs, mut features, mut starts)
+    let styled = zeros(length / 32 + 1)
+    let count = scan(text.view_of()[0..length], pairs, mut features, mut starts, mut styled)
     features.truncate(count * 2)
     starts.truncate(count)
-    Parts { features, starts }
+    Parts { features, starts, styled }
 }
 
 priv fn folded(source: str) -> str {
@@ -72,12 +74,17 @@ test "an empty source has no parts" {
 
 test "lays out one tree for each request" {
     let streams = zeros(12)
-    let blocks = zeros(44)
-    let tree = lay_out([300, 10], mut streams, mut blocks)
+    let blocks = zeros(88)
+    // The first request has text at 1 and 65 and in its last block, the second none.
+    let styled: [u32; 11] = [2, 0, 2, 0, 0, 0, 0, 0, 0, 0x804, 0]
+    let tree = lay_out([300, 10], styled, mut streams, mut blocks)
     assert tree == Tree { blocks: 11, nodes: 32 }
     assert same(streams, [0, 300, 0, 10, 0, 16, 300, 10, 10, 1, 31, 1])
-    assert blocks.view_of()[0..12].eq([0, 32, 0, 0, 32, 32, 0, 1, 64, 32, 0, 2])
-    assert blocks.view_of()[36..44].eq([288, 12, 0, 9, 300, 10, 1, 0])
+    assert blocks.view_of()[0..8].eq([0, 32, 0, 0, 2, NONE, 65, 0])
+    assert blocks.view_of()[8..16].eq([32, 32, 0, 1, 0, 1, 65, 0])
+    assert blocks.view_of()[16..24].eq([64, 32, 0, 2, 2, 1, 290, 0])
+    assert blocks.view_of()[72..80].eq([288, 12, 0, 9, 0x804, 65, NONE, 0])
+    assert blocks.view_of()[80..88].eq([300, 10, 1, 0, 0, NONE, NONE, 0])
 }
 
 test "merges equal classes, keeps the lowest confidence and names unknown classes plain" {
@@ -101,4 +108,17 @@ test "decodes zigzag weight symbols" {
     decode_weights(b"ABCZa09_", 0.5, mut out)
     let expected: [f32; 8] = [0.0, -0.5, 0.5, -6.5, 6.5, 13.0, -15.5, -16.0]
     for i in 0u64..8 { assert out[i] == expected[i] }
+}
+
+test "decodes the same symbols into exact 16-bit floats" {
+    let out: [u16; 8] = [0; 8]
+    decode_halves(b"ABCZa09_", mut out)
+    assert out.eq([0, 0xbc00, 0x3c00, 0xca80, 0x4a80, 0x4e80, 0xcfc0, 0xd000])
+}
+
+test "marks the parts that are not whitespace" {
+    assert same(split("a b\n+").styled, [0b10101])
+    let parts = split(";;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;; ;")
+    assert parts.starts.len() == 34
+    assert parts.styled.view_of()[0..2].eq([0xffff_ffff, 2])
 }

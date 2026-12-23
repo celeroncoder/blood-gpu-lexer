@@ -7,14 +7,14 @@ pub fn export_init(mut pairs: [u16]) { build_pairs(mut pairs) }
 pub fn export_fold(mut text: [u8]) -> u32 { fold_utf8(mut text).to_u32() }
 
 @export("lexer_scan")
-pub fn export_scan(text: [u8], pairs: [u16], mut features: [u32], mut starts: [u32]) -> u32 {
-    scan(text, pairs, mut features, mut starts).to_u32()
+pub fn export_scan(text: [u8], pairs: [u16], mut features: [u32], mut starts: [u32], mut styled: [u32]) -> u32 {
+    scan(text, pairs, mut features, mut starts, mut styled).to_u32()
 }
 
 /// Writes the block count and the node count to `tree`.
 @export("lexer_lay_out")
-pub fn export_lay_out(counts: [u32], mut streams: [u32], mut blocks: [u32], mut tree: [u32]) {
-    let made = lay_out(counts, mut streams, mut blocks)
+pub fn export_lay_out(counts: [u32], styled: [u32], mut streams: [u32], mut blocks: [u32], mut tree: [u32]) {
+    let made = lay_out(counts, styled, mut streams, mut blocks)
     tree[0] = made.blocks
     tree[1] = made.nodes
 }
@@ -27,6 +27,9 @@ pub fn export_merge(labels: [u8], starts: [u32], open_start: u32, open_label: u3
 @export("lexer_weights")
 pub fn export_weights(symbols: [u8], scale: f64, mut out: [f32]) { decode_weights(symbols, scale, mut out) }
 
+@export("lexer_halves")
+pub fn export_halves(symbols: [u8], mut out: [u16]) { decode_halves(symbols, mut out) }
+
 /// Keeps every export in the module: a cdylib only includes what its entry reaches.
 @export("lexer_root")
 pub fn root(flag: u32) -> u32 {
@@ -35,14 +38,17 @@ pub fn root(flag: u32) -> u32 {
         let pairs: [u16; 1] = [0]
         let words: [u32; 1] = [0]
         let more: [u32; 1] = [0]
+        let masks: [u32; 1] = [0]
+        let halves: [u16; 1] = [0]
         let tree: [u32; 2] = [0; 2]
         let floats: [f32; 1] = [0.0]
         export_init(mut pairs)
         let a = export_fold(mut bytes)
-        let b = export_scan(bytes, pairs, mut words, mut more)
-        export_lay_out([1], mut words, mut more, mut tree)
+        let b = export_scan(bytes, pairs, mut words, mut more, mut masks)
+        export_lay_out([1], masks, mut words, mut more, mut tree)
         let c = export_merge(bytes, words, 0, NO_SPAN, mut more)
         export_weights(bytes, 1.0, mut floats)
+        export_halves(bytes, mut halves)
         return a + b + c + tree[0]
     }
     0

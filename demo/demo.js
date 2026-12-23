@@ -69,8 +69,10 @@ async function compare() {
   try {
     const original = await import("../build/original.js");
     const [a, b] = [await parse(code), await original.parse(code)];
-    status.textContent = JSON.stringify(a) === JSON.stringify(b)
-      ? `Identical to the original: ${a.length} spans` : "Different from the original";
+    const [x, y] = [a, b].map((spans) => spans.flatMap(({ type, start, end }) => Array(end - start).fill(type)));
+    const different = x.filter((type, at) => type !== y[at]).length;
+    status.textContent = different ? `${different} of ${code.length} characters differ from the original`
+      : `Same as the original: ${a.length} spans`;
   } catch (error) {
     status.textContent = error.message;
   }

@@ -97,15 +97,17 @@ pub fn fold_utf8(mut text: [u8]) -> u64 {
 }
 
 /// Split folded text into words, horizontal-space runs, single newlines and symbols. Writes two
-/// feature words and one start offset for each part, and returns the part count.
+/// feature words and one start offset for each part, and a word for every 32 parts with a bit for each
+/// that is a word or a symbol. Returns the part count.
 @overflow(wrap)
-pub fn scan(text: [u8], pairs: [u16], mut features: [u32], mut starts: [u32]) -> u64 {
+pub fn scan(text: [u8], pairs: [u16], mut features: [u32], mut starts: [u32], mut styled: [u32]) -> u64 {
     let length = text.len()
     let at: u64 = 0
     let count: u64 = 0
     let line: u32 = LINE_START
     let previous: u32 = NO_PREVIOUS
     let pending: u32 = 0
+    let mask: u32 = 0
     while at < length {
         let from = at
         let first = text[at].to_u32()
@@ -159,10 +161,17 @@ pub fn scan(text: [u8], pairs: [u16], mut features: [u32], mut starts: [u32]) ->
         if count > 0 { features[count * 2 - 1] = pending | code << 11 | hash << 27 }
         features[count * 2] = packed | bucket << 2 | last << 12
         starts[count] = from.to_u32()
+        let bit = (count & 31).to_u32()
+        mask |= (~(kind ^ kind >> 1) & 1) << bit
+        if bit == 31 {
+            styled[count >> 5] = mask
+            mask = 0
+        }
         pending = flags | code << 7 | hash << 22
         previous = last
         count += 1
     }
     if count > 0 { features[count * 2 - 1] = pending }
+    if count & 31 != 0 { styled[count >> 5] = mask }
     count
 }

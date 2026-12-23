@@ -18,3 +18,17 @@ priv fn symbol_index(code: i32) -> i32 {
     if code >= '0' && code <= '9' { return code + 4 }
     if code == '-' { 62 } else { 63 }
 }
+
+/// Expand the same symbols, unscaled, into 16-bit floats, which hold numbers this small exactly.
+@overflow(wrap)
+pub fn decode_halves(symbols: [u8], mut out: [u16]) {
+    for i in 0..symbols.len() {
+        let value = symbol_index(symbols[i].to_i32()).to_u32()
+        let size = (value + 1) >> 1
+        let half: u32 = if size == 0 { 0 } else {
+            let exponent = 31 - size.leading_zeros()
+            (value & 1) << 15 | (exponent + 15) << 10 | (size << 10 - exponent) & 1023
+        }
+        out[i] = half.to_u16()
+    }
+}

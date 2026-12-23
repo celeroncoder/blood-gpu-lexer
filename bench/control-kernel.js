@@ -62,15 +62,18 @@ export function createControlKernel() {
   function createParts() {
     let features = new Uint32Array();
     let starts = new Uint32Array();
+    let styled = new Uint32Array();
     let capacity = 0;
     let count = 0;
+    let blocks = 0;
 
-    function scan(text, length, features, starts) {
+    function scan(text, length, features, starts, styled) {
       let at = 0;
       let index = count;
       let line = 16;
       let previous = NO_PREVIOUS;
       let pending = 0;
+      let mask = 0;
       while (at < length) {
         const from = at;
         const first = text[at++];
@@ -123,11 +126,18 @@ export function createControlKernel() {
         if (index > count) features[index * 2 - 1] = pending | code << 11 | hash << 27;
         features[index * 2] = packed | bucket << 2 | last << 12;
         starts[index] = from;
+        const bit = index - count & 31;
+        mask |= (~(kind ^ kind >> 1) & 1) << bit;
+        if (bit === 31) {
+          styled[blocks + (index - count >> 5)] = mask;
+          mask = 0;
+        }
         pending = flags | code << 7 | hash << 22;
         previous = last;
         index++;
       }
       if (index > count) features[index * 2 - 1] = pending;
+      if (index - count & 31) styled[blocks + (index - count >> 5)] = mask;
       return index - count;
     }
 
@@ -135,7 +145,9 @@ export function createControlKernel() {
       get count() { return count; },
       get features() { return features.subarray(0, count * 2); },
       get starts() { return starts.subarray(0, count); },
-      clear() { count = 0; },
+      get styled() { return styled; },
+      get blocks() { return blocks; },
+      clear() { count = blocks = 0; },
       add(source) {
         const { length } = source;
         if (count + length > capacity) {
@@ -143,9 +155,12 @@ export function createControlKernel() {
           features = grow(features, capacity * 2, count * 2);
           starts = grow(starts, capacity, count);
         }
+        const words = blocks + ((length + 31) >> 5);
+        if (words > styled.length) styled = grow(styled, Math.max(words, styled.length * 2), blocks);
         fold(source);
-        const added = scan(text, length, features, starts);
+        const added = scan(text, length, features, starts, styled);
         count += added;
+        blocks += (added + 31) >> 5;
         return added;
       },
       merge(labels, from, run) {
@@ -178,9 +193,9 @@ export function createControlKernel() {
     };
   }
 
-  function layOut(counts) {
+  function layOut(counts, { styled, blocks: blockCount }) {
     const streamWords = counts.length * 6;
-    const words = streamWords + counts.reduce((total, count) => total + ((count + 31) >> 5), 0) * 4;
+    const words = streamWords + blockCount * 8;
     if (layout.length < words) layout = new Uint32Array(words);
     const streams = layout.subarray(0, streamWords);
     const blocks = layout.subarray(streamWords, words);
@@ -198,14 +213,27 @@ export function createControlKernel() {
       streams[at + 3] = count;
       streams[at + 4] = node;
       streams[at + 5] = power;
+      let before = NO_SPAN;
       for (let index = 0; index < count; index++) {
         const offset = index << 5;
-        const to = block * 4;
+        const to = block * 8;
         blocks[to] = start + offset;
         blocks[to + 1] = Math.min(32, parts - offset);
         blocks[to + 2] = stream;
         blocks[to + 3] = index;
+        const mask = styled[block];
+        blocks[to + 4] = mask;
+        blocks[to + 5] = before;
+        if (mask) before = start + offset + 31 - Math.clz32(mask);
         block++;
+      }
+      let after = NO_SPAN;
+      for (let back = block - 1; back >= block - count; back--) {
+        const to = back * 8;
+        blocks[to + 6] = after;
+        blocks[to + 7] = 0;
+        const mask = blocks[to + 4];
+        if (mask) after = blocks[to] + 31 - Math.clz32(mask & -mask);
       }
       node += power * 2 - 1;
       start += parts;
@@ -213,20 +241,24 @@ export function createControlKernel() {
     return { streams, blocks, blockCount: block, nodeCount: node };
   }
 
-  function weights(symbols, ranges) {
-    const out = new Float32Array(symbols.length);
-    for (let range = 0, start = 0; range < ranges.length; range += 2) {
-      const end = start + ranges[range];
-      const scale = ranges[range + 1];
-      for (let index = start; index < end; index++) {
-        const code = symbols.charCodeAt(index);
-        const value = code >= 97 ? code - 71 : code >= 65 && code <= 90 ? code - 65
-          : code >= 48 && code <= 57 ? code + 4 : code === 45 ? 62 : 63;
-        out[index] = (value >> 1 ^ -(value & 1)) * scale;
-      }
-      start = end;
+  function weights(symbols, halves, ranges) {
+    const matrices = new Uint16Array(halves);
+    const vectors = new Float32Array(symbols.length - halves);
+    const index = (code) => code >= 97 ? code - 71 : code >= 65 && code <= 90 ? code - 65
+      : code >= 48 && code <= 57 ? code + 4 : code === 45 ? 62 : 63;
+    for (let at = 0; at < halves; at++) {
+      const value = index(symbols.charCodeAt(at));
+      const size = value + 1 >> 1;
+      const exponent = 31 - Math.clz32(size);
+      matrices[at] = size && (value & 1) << 15 | exponent + 15 << 10 | size << 10 - exponent & 1023;
     }
-    return out;
+    for (let range = 0, at = 0; range < ranges.length; range += 2) {
+      for (const end = at + ranges[range]; at < end; at++) {
+        const value = index(symbols.charCodeAt(halves + at));
+        vectors[at] = (value >> 1 ^ -(value & 1)) * ranges[range + 1];
+      }
+    }
+    return [matrices, vectors];
   }
 
   return { createParts, layOut, weights };

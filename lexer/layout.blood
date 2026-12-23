@@ -4,7 +4,9 @@ namespace lexer
 pub const BLOCK: u32 = 32
 /// Words written for each stream and for each block.
 pub const STREAM_WORDS: u64 = 6
-pub const BLOCK_WORDS: u64 = 4
+pub const BLOCK_WORDS: u64 = 8
+/// Stands for "no such part".
+pub const NONE: u32 = 0xffff_ffff
 
 @derive(Copy, Eq, Show)
 pub struct Tree {
@@ -19,9 +21,10 @@ priv fn block_count(parts: u32) -> u32 { (parts + BLOCK - 1) >> 5 }
 @overflow(wrap)
 priv fn leaves(blocks: u32) -> u32 { 1 << 32 - (blocks - 1).leading_zeros() }
 
-/// Lay out the block tree for `counts`, the parts in each request of a batch, in order.
+/// Lay out the block tree for `counts`, the parts in each request of a batch, in order. `styled` has a
+/// bit for each part that is not whitespace, and every request starts a new word in it.
 @overflow(wrap)
-pub fn lay_out(counts: [u32], mut streams: [u32], mut blocks: [u32]) -> Tree {
+pub fn lay_out(counts: [u32], styled: [u32], mut streams: [u32], mut blocks: [u32]) -> Tree {
     let block: u32 = 0
     let node: u32 = 0
     let start: u32 = 0
@@ -36,6 +39,7 @@ pub fn lay_out(counts: [u32], mut streams: [u32], mut blocks: [u32]) -> Tree {
         streams[at + 3] = count
         streams[at + 4] = node
         streams[at + 5] = power
+        let before = NONE
         for index in 0..count {
             let offset = index << 5
             let to = block.to_u64() * BLOCK_WORDS
@@ -43,7 +47,19 @@ pub fn lay_out(counts: [u32], mut streams: [u32], mut blocks: [u32]) -> Tree {
             blocks[to + 1] = std.num.min(BLOCK, parts - offset)
             blocks[to + 2] = stream.to_u32()
             blocks[to + 3] = index
+            let mask = styled[block.to_u64()]
+            blocks[to + 4] = mask
+            blocks[to + 5] = before
+            if mask != 0 { before = start + offset + 31 - mask.leading_zeros() }
             block += 1
+        }
+        let after = NONE
+        for back in 0..count {
+            let to = (block - 1 - back).to_u64() * BLOCK_WORDS
+            blocks[to + 6] = after
+            blocks[to + 7] = 0
+            let mask = blocks[to + 4]
+            if mask != 0 { after = blocks[to] + mask.trailing_zeros() }
         }
         node += power * 2 - 1
         start += parts

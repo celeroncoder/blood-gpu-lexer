@@ -1,23 +1,23 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 224" width="860" height="224" role="img" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif"><title>Where the time goes: one warm call on 10 × three.min.js</title>
 <text x="16" y="28" fill="#e6edf3" font-size="17" text-anchor="start" font-weight="600">Where the time goes: one warm call on 10 × three.min.js</text>
-<text x="16" y="48" fill="#9198a1" font-size="13" text-anchor="start" font-weight="400">Median ms. Every version runs the same shaders, so it is the red part that shrinks.</text>
+<text x="16" y="48" fill="#9198a1" font-size="13" text-anchor="start" font-weight="400">Median ms. The JS control runs the same new shaders as Blood.</text>
 <rect x="170" y="64" width="12.0" height="12" rx="2" fill="#f0524f"/>
 <text x="188" y="74" fill="#e6edf3" font-size="13" text-anchor="start" font-weight="400">CPU before the GPU starts</text>
 <rect x="392" y="64" width="12.0" height="12" rx="2" fill="#3d444d"/>
 <text x="410" y="74" fill="#e6edf3" font-size="13" text-anchor="start" font-weight="400">GPU, with most span building alongside</text>
 <text x="158" y="111" fill="#e6edf3" font-size="13" text-anchor="end" font-weight="400">Original</text>
-<rect x="170" y="92" width="521.3" height="28" rx="2" fill="#3d444d"/>
-<rect x="170" y="92" width="77.1" height="28" rx="2" fill="#f0524f"/>
-<text x="255.09727272727272" y="111" fill="#e6edf3" font-size="12" text-anchor="start" font-weight="400">31.4 CPU</text>
-<text x="699.2779545454546" y="111" fill="#e6edf3" font-size="12" text-anchor="start" font-weight="600">212.4 total</text>
+<rect x="170" y="92" width="506.6" height="28" rx="2" fill="#3d444d"/>
+<rect x="170" y="92" width="77.4" height="28" rx="2" fill="#f0524f"/>
+<text x="255.42863636363637" y="111" fill="#e6edf3" font-size="12" text-anchor="start" font-weight="400">31.5 CPU</text>
+<text x="684.5690909090908" y="111" fill="#e6edf3" font-size="12" text-anchor="start" font-weight="600">206.4 total</text>
 <text x="158" y="151" fill="#e6edf3" font-size="13" text-anchor="end" font-weight="400">JS control</text>
-<rect x="170" y="132" width="502.0" height="28" rx="2" fill="#3d444d"/>
-<rect x="170" y="132" width="61.7" height="28" rx="2" fill="#f0524f"/>
-<text x="239.68272727272728" y="151" fill="#e6edf3" font-size="12" text-anchor="start" font-weight="400">25.1 CPU</text>
-<text x="679.9606818181818" y="151" fill="#e6edf3" font-size="12" text-anchor="start" font-weight="600">204.5 total</text>
+<rect x="170" y="132" width="226.3" height="28" rx="2" fill="#3d444d"/>
+<rect x="170" y="132" width="77.8" height="28" rx="2" fill="#f0524f"/>
+<text x="255.76" y="151" fill="#e6edf3" font-size="12" text-anchor="start" font-weight="400">31.7 CPU</text>
+<text x="404.26" y="151" fill="#e6edf3" font-size="12" text-anchor="start" font-weight="600">92.2 total</text>
 <text x="158" y="191" fill="#e6edf3" font-size="13" text-anchor="end" font-weight="400">Blood</text>
-<rect x="170" y="172" width="475.6" height="28" rx="2" fill="#3d444d"/>
-<rect x="170" y="172" width="36.3" height="28" rx="2" fill="#f0524f"/>
-<text x="214.30272727272728" y="191" fill="#e6edf3" font-size="12" text-anchor="start" font-weight="400">14.8 CPU</text>
-<text x="653.6111363636364" y="191" fill="#e6edf3" font-size="12" text-anchor="start" font-weight="600">193.8 total</text>
+<rect x="170" y="172" width="220.5" height="28" rx="2" fill="#3d444d"/>
+<rect x="170" y="172" width="45.1" height="28" rx="2" fill="#f0524f"/>
+<text x="223.0715909090909" y="191" fill="#e6edf3" font-size="12" text-anchor="start" font-weight="400">18.4 CPU</text>
+<text x="398.4672727272727" y="191" fill="#e6edf3" font-size="12" text-anchor="start" font-weight="600">89.8 total</text>
 </svg>

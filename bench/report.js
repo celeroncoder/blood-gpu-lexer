@@ -145,7 +145,7 @@ function breakdownChart(theme) {
   const scale = PLOT / 220;
   const body = [
     text(16, 28, title, { fill: theme.text, size: 17, weight: 600 }),
-    text(16, 48, "Median ms. Every version runs the same shaders, so it is the red part that shrinks.", { fill: theme.muted }),
+    text(16, 48, "Median ms. The JS control runs the same new shaders as Blood.", { fill: theme.muted }),
     ...legend(theme, 74, [["CPU before the GPU starts", theme.blood], ["GPU, with most span building alongside", theme.gpu]]),
   ];
   Object.keys(LABELS).forEach((key, index) => {

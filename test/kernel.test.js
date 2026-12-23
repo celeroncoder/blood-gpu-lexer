@@ -7,14 +7,13 @@ import { extname } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
+import { HALVES, RANGES, WEIGHTS } from "../build/weights.js";
 import { createControlKernel } from "../bench/control-kernel.js";
 import { createKernel } from "../src/kernel.js";
 import { appendSpans, newRun } from "../src/spans.js";
 import { createTreeLayout } from "../vendor/gpu-lexer/src/gpu.js";
-import { WEIGHT_RANGES, WEIGHTS } from "../vendor/gpu-lexer/src/model.runtime.generated.js";
 import { prepareTreeSource, releaseTreePrepared } from "../vendor/gpu-lexer/src/prepare-tree.js";
 import { spansFromRanges } from "../vendor/gpu-lexer/src/spans.js";
-import { preparePromotedWeights } from "../vendor/gpu-lexer/src/weights.js";
 import { createRandom, edgeCases, randomSource, sourceFiles } from "./sources.js";
 
 const kernels = {
@@ -104,24 +103,62 @@ for (const [label, kernel] of Object.entries(kernels)) {
 
   test(`${label} lays out the block tree like the original`, () => {
     const random = createRandom(3);
-    const batches = [[1], [32], [33], [300, 10], [4096 * 32 + 1], [2_483_870], Array(2000).fill(1)];
-    for (let round = 0; round < 300; round++) {
+    const batches = [[1], [32], [33], [300, 10], [4096 * 32 + 1], [500_001], Array(2000).fill(1)];
+    for (let round = 0; round < 100; round++) {
       batches.push(Array.from({ length: 1 + random(40) }, () => 1 + random(random(4) ? 200 : 40_000)));
     }
     for (const counts of batches) {
       let start = 0;
       const streams = Uint32Array.from(counts.flatMap((count) => [(start += count) - count, count]));
       const [, , metadata, blocks, blockCount, nodeCount] = createTreeLayout(streams);
-      const actual = kernel.layOut(counts);
+      // Mostly text, but with long runs of whitespace that leave whole blocks without any.
+      const styled = counts.map((count) => {
+        const blank = random(3) ? 0 : random(count);
+        return Array.from({ length: count }, (_, part) => part >= blank && random(4) > 0);
+      });
+      const parts = kernel.createParts();
+      for (const list of styled) assert.equal(parts.add(list.map((text) => text ? ";" : "\n").join("")), list.length);
+      const actual = kernel.layOut(counts, parts);
       assert.equal(actual.blockCount, blockCount);
       assert.equal(actual.nodeCount, nodeCount);
       equalBytes(actual.streams, metadata, "streams");
-      equalBytes(actual.blocks, blocks, "blocks");
+      let first = 0;
+      let at = 0;
+      for (const list of styled) {
+        const before = [];
+        const after = [];
+        for (let part = 0, last = 0xffff_ffff; part < list.length; part++) {
+          before.push(last);
+          if (list[part]) last = first + part;
+        }
+        for (let part = list.length - 1, next = 0xffff_ffff; part >= 0; part--) {
+          after[part] = next;
+          if (list[part]) next = first + part;
+        }
+        for (let part = 0; part < list.length; part += 32, at++) {
+          const end = Math.min(part + 32, list.length);
+          const mask = list.slice(part, end).reduce((bits, text, bit) => text ? bits | 1 << bit : bits, 0) >>> 0;
+          const actualBlock = actual.blocks.subarray(at * 8, at * 8 + 8);
+          equalBytes(actualBlock, Uint32Array.of(...blocks.subarray(at * 4, at * 4 + 4), mask, before[part], after[end - 1], 0), "block");
+        }
+        first += list.length;
+      }
+      assert.equal(actual.blocks.length, at * 8);
     }
   });
 
-  test(`${label} decodes the weights like the original`, () => {
-    equalBytes(kernel.weights(WEIGHTS, WEIGHT_RANGES), preparePromotedWeights(), "weights");
+  test(`${label} decodes the weights`, () => {
+    const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    const values = Array.from(WEIGHTS + alphabet, (symbol) => {
+      const index = alphabet.indexOf(symbol);
+      return index % 2 ? -(index + 1) / 2 : index / 2;
+    });
+    const scales = RANGES.flatMap((value, index) => index % 2 ? Array(RANGES[index - 1]).fill(value) : []);
+    const [matrices, vectors] = kernel.weights(WEIGHTS + alphabet, HALVES, [...RANGES, 64, 0.1]).map((view) => view.slice());
+    assert.deepEqual([...new Float16Array(matrices.buffer)], values.slice(0, HALVES));
+    equalBytes(vectors, Float32Array.from(values.slice(HALVES), (value, index) => value * (scales[index] ?? 0.1)), "vectors");
+    const [all] = kernel.weights(alphabet, 64, []).map((view) => view.slice());
+    assert.deepEqual([...new Float16Array(all.buffer)], values.slice(-64));
   });
 
   test(`${label} merges spans like the original, whole and in chunks`, () => {

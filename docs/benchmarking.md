@@ -19,10 +19,10 @@ the raw samples in [bench/results.json](../bench/results.json), and the code in 
 ## The question
 
 gpu-lexer does its CPU work in JavaScript and its inference in WebGPU shaders. This port moves the CPU work to Blood,
-compiled to WebAssembly, and keeps the shaders. So there are two questions:
+compiled to WebAssembly, and rewrites the shaders. So there are two questions:
 
 1. Is the port faster than the original, for someone who calls `parse`?
-2. If it is, is that because of Blood?
+2. If it is, how much of that is Blood, and how much the rest?
 
 The first needs whole calls of real bundles in a real browser. The second needs a control, because porting code also
 means rewriting it.
@@ -36,9 +36,9 @@ means rewriting it.
 | JS control | The port, with its Blood kernel replaced by the same algorithm in JavaScript | [`src`](../src), [`bench/control-kernel.js`](../bench/control-kernel.js) |
 
 - **Blood against the original** answers the first question.
-- **Blood against the control** answers the second. These two share the host code, the batching, the span objects and the
-  algorithm. They differ in the language of the kernel and in what comes with wasm, such as copying labels in.
-- **The control against the original** shows what the rewrite would have gained without Blood.
+- **Blood against the control** answers the second. These two share the shaders, the host code, the batching, the span
+  objects and the algorithm. They differ in the language of the kernel and in what comes with wasm, such as copying labels in.
+- **The control against the original** shows what the rewritten shaders and host gain without Blood. That is most of it.
 
 All three are bundled by the same esbuild version with the same options, copied from gpu-lexer's own build
 ([`scripts/build.js`](../scripts/build.js)). The original's bundle here is 70,399 bytes, against 70,393 for upstream's own
@@ -64,7 +64,7 @@ of every input. They are downloaded once to `~/.cache/blood-gpu-lexer` and are n
 
 The published run used:
 
-- Apple M4 Pro with 12 cores and 24 GB, macOS 27.3, on AC power
+- Apple M4 Pro with 12 cores and 24 GB, macOS 27.3, on battery power
 - Chrome 158.0.8127.108, the installed browser rather than a test build, in headless mode, driven by puppeteer-core
 - WebGPU adapter `apple`, `metal-3`, with `shader-f16`
 
@@ -87,7 +87,8 @@ compiled code from one version cannot reach another. There is a 100 ms pause bef
   six, so every order occurs equally often.
 - **Calls per worker.** 7 on the largest input, 12 on three.min.js and on the 35 files, 25 on the single files.
 
-Each worker also reports how many spans it got, and the run fails if the three versions ever disagree.
+Each worker also reports how many spans it got. The run fails if Blood and the control ever disagree, or if either is
+more than 0.1% away from the original, whose shaders round differently.
 
 ## What is measured
 
@@ -119,7 +120,9 @@ that every version has to call ([`bench/parse-worker.js`](../bench/parse-worker.
 modified:
 
 - **CPU preparation** runs from the start of the call to the first `queue.submit`. It covers splitting, feature packing,
-  tree layout and the upload calls: everything that keeps the GPU waiting.
+  tree layout and the upload calls: everything that keeps the GPU waiting. For the 35 files it ends with the first batch,
+  which the port submits before it has split the later files, so that row does not compare like with like. Splitting the
+  later files while the GPU works is also part of the gain in that input's whole calls.
 - **Span building** is the time from each `mapAsync` resolving to the matching `unmap`, added up over the chunks. Both
   runtimes build spans exactly there. On large inputs this overlaps the GPU, which is classifying the next chunk, so
   only the last chunk's share adds to the length of the call.
@@ -143,19 +146,33 @@ nothing is left out.
 
 ## Making sure the work is the same
 
-A faster version that does less, or something else, would prove nothing. Three things guard against that:
+A faster version that does less, or something else, would prove nothing. Since the shaders differ, equal output can no
+longer be exact, so this needs more care than a port that kept them:
 
-- **Equal output.** `npm test` compares features, starts, tree layout and weights with the original's functions byte for
-  byte, and whole spans in Chrome field by field. The JS control has to pass the same tests.
-- **Equal GPU work.** The shaders and weights are the original's files. The port makes the same passes, dispatch counts,
-  buffer sizes, batching thresholds and chunk sizes.
-- **An independent review.** A separate AI agent, given only the code and instructions to find bias in either direction,
-  audited the harness and recomputed the tables, twice. It reviewed the run before the published one; the published run
-  came after the last fix it led to.
+- **The same network, with less work.** The weights are the original's, only reordered, and `src/shader.wgsl` evaluates the
+  same formulas. It does skip work that the original repeats: every part's local state is computed once instead of in two
+  passes, and the CPU finds the nearest text around each block, which took the original two passes on the GPU. More of the
+  intermediate values are stored in 16 bits. So the gain is partly faster code and partly fewer operations.
+- **Output compared by character.** Over 7,084 real sources with 217 million characters, the port gives 0.0053% of them
+  another class than the original, and 0.15% only another confidence. When `shader-f16` is missing, the original differs
+  from itself by 0.0032% and 0.09%. So the port is somewhat further from the original than the original's own two variants
+  are from each other. The average hides a spread: 4,909 sources have no class difference, while on the benchmark's
+  CoffeeScript file it is 0.046%, or 6 characters.
+- **The CPU half compared exactly.** `npm test` compares features, starts and tree layout with the original's functions
+  byte for byte. The JS control has to pass the same tests, and must return exactly the same spans as Blood.
+- **The same service.** Both return the same fields for the same input, with the same batching thresholds and chunk sizes.
+- **An independent review.** A separate AI agent audited the first version twice. It then compared these shaders with the
+  original's stage by stage, recomputed this run's tables from the raw samples, and looked for bias in either direction. It
+  found no difference in the network beyond rounding. The paragraph on skipped work, the spread above and the limit for each
+  source in the browser test come from its report.
+
+No comparison was made with labeled source code. The network's own accuracy is about 90% agreement with Shiki, by
+gpu-lexer's account, and differences this rare cannot move that noticeably.
 
 ## Mistakes found and fixed
 
-These all changed numbers, and most of them had flattered the port.
+These are from the first version of the port, which kept the original's shaders. They all changed numbers, and most of
+them had flattered the port.
 
 1. **Stages timed in isolation.** Early stage timings ran each function alone in a loop. They predicted almost twice the
    saving that whole calls showed. Stages are now timed inside real calls.
@@ -178,31 +195,40 @@ These all changed numbers, and most of them had flattered the port.
   `HEADED=1` to measure with a window.
 - **The same text over and over.** Repeating one input is kind to branch predictors, and lets the original reuse its
   cached tree layout. The port has no such cache and lays out every call, about 0.07 ms on the largest input.
-- **Small files are noisy.** Calls of a few milliseconds depend on how the GPU's clock ramps up, and Prisma varies by
-  half between workers. A tiny effect there would be missed.
-- **One unexplained result.** Visual Basic is 0.4 ms slower. The port encodes that file twice because it is not all
-  ASCII, but that accounts for only about 0.03 ms.
+- **Small files are noisy.** Calls of a few milliseconds depend on how the GPU's clock ramps up. Prisma gains least, and
+  its time varied by half between workers in an earlier run.
+- **Battery power.** The published run was on battery. The original's times are within a few percent of an earlier run on
+  AC power, except for the noisy small files.
 - **First calls on large input.** The JS control beats the port there. V8 starts wasm in its quick, unoptimized compiler
   and does not replace the code during a long scan. That explanation fits an experiment in Node with
   `--liftoff-only`, but was not confirmed in Chrome.
-- **Memory** was not measured.
+- **Tuned on one GPU.** The shaders were written and tuned on the machine that measured them. On other GPUs they should
+  compute the same, but how fast is unknown.
+- **Memory** was not measured. The port has one more large buffer on the GPU than the original.
 - **The author's bias.** The port was optimized; the original was taken as it is. The control is there to expose that.
 
 ## What was tried for speed and dropped
 
 These were quick experiments in Node and Chrome whose code is not in this repository, so treat the numbers as rough.
+The first three date from the version with the original's shaders.
 
 - **SIMD splitting,** finding part boundaries 16 bytes at a time and hashing four words at once. It matched the original
   exactly, but took 23 ms against 11 ms for the simple loop on the largest input, and added about 1.6 KB.
 - **`--opt 3`.** No faster, and about 1 KB larger.
 - **Sharing boxed confidence values between spans.** 1 to 2 ms less span building on the largest input, nearly all of it
   hidden behind the GPU, and dependent on V8's internals.
+- **16-bit arithmetic in the shaders,** not just storage. Little faster, and it changed about 3% of three.min.js's parts.
+- **Storing `1 - gate`** for the running states, as the original's formula suggests. In 16 bits that changed 0.8%.
+- **`shader-f16`.** Native 16-bit storage was no faster than packing with core WGSL, so there is only the packed shader.
+- **Fewer, larger pipelines.** Five instead of eight were as fast when warm, but a first call on a 13 KB file took 103 ms
+  instead of 86.
+- **Accumulating products in a matrix** instead of separate vectors. As fast, but slower to compile.
 
 ## Run it yourself
 
 ```sh
 npm install
-npm run bench              # the published method, about 9 minutes
+npm run bench              # the published method, about 7 minutes
 npm run bench -- --quick   # 6 rounds instead of 30, prints only
 npm run report             # rebuild docs/results.md and the charts from bench/results.json
 ```

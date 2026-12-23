@@ -11,8 +11,8 @@ export function createKernel(bytes) {
   wasm.__wasm_call_ctors();
 
   const region = () => ({ at: 0, size: 0 });
-  // Text, labels, spans, layouts and weight symbols are all used up before the
-  // call that wrote them returns, so they share one region.
+  // Text, labels, spans, layouts and weights are all used up before the turn that
+  // wrote them ends, so they share one region.
   const scratch = region();
 
   function reserve(target, size, keep = 0) {
@@ -36,14 +36,18 @@ export function createKernel(bytes) {
   function createParts() {
     const features = region();
     const starts = region();
+    const styled = region();
     let capacity = 0;
     let count = 0;
+    let blocks = 0;
 
     return {
       get count() { return count; },
       get features() { return wordsAt(features.at, count * 2); },
       get starts() { return wordsAt(starts.at, count); },
-      clear() { count = 0; },
+      get styled() { return styled.at; },
+      get blocks() { return blocks; },
+      clear() { count = blocks = 0; },
 
       /** Split a source and return its part count. A source never has more parts than code units. */
       add(source) {
@@ -54,6 +58,9 @@ export function createKernel(bytes) {
           reserve(starts, next * 4, count * 4);
           capacity = next;
         }
+        // One bit for each part, in words that no two sources share.
+        const words = blocks + ((length + 31) >> 5);
+        if (words * 4 > styled.size) reserve(styled, Math.max(words * 4, styled.size * 2), blocks * 4);
         let text = reserve(scratch, length);
         // One byte per code unit only fits ASCII, so a short read means there is something to fold.
         if (encoder.encodeInto(source, bytesAt(text, length)).read < length) {
@@ -62,8 +69,10 @@ export function createKernel(bytes) {
         }
         const room = capacity - count;
         const added = wasm.lexer_scan(text, length, pairs, PAIR_TABLE_LENGTH,
-          features.at + count * 8, room * 2, starts.at + count * 4, room);
+          features.at + count * 8, room * 2, starts.at + count * 4, room,
+          styled.at + blocks * 4, words - blocks);
         count += added;
+        blocks += (added + 31) >> 5;
         return added;
       },
 
@@ -87,29 +96,34 @@ export function createKernel(bytes) {
   }
 
   /** Lay out the block tree for a batch, given the part count of each of its sources. */
-  function layOut(counts) {
+  function layOut(counts, parts) {
     const { length } = counts;
-    const room = counts.reduce((total, count) => total + ((count + 31) >> 5), 0) * 4;
+    const room = parts.blocks * 8;
     const tree = reserve(scratch, 8 + length * 28 + room * 4);
     const input = tree + 8;
     const streams = input + length * 4;
     const blocks = streams + length * 24;
     wordsAt(input, length).set(counts);
-    wasm.lexer_lay_out(input, length, streams, length * 6, blocks, room, tree, 2);
+    wasm.lexer_lay_out(input, length, parts.styled, parts.blocks, streams, length * 6, blocks, room, tree, 2);
     const [blockCount, nodeCount] = wordsAt(tree, 2);
     return { streams: wordsAt(streams, length * 6), blocks: wordsAt(blocks, room), blockCount, nodeCount };
   }
 
-  /** Expand weight symbols; `ranges` alternates a tensor's length and its scale. */
-  function weights(symbols, ranges) {
+  /**
+   * Expand weight symbols: the first `halves` into 16-bit floats, unscaled, the rest into 32-bit ones.
+   * `ranges` alternates the length and the scale of each tensor among the rest.
+   */
+  function weights(symbols, halves, ranges) {
     const { length } = symbols;
-    const out = reserve(scratch, length * 5);
-    const text = out + length * 4;
-    encoder.encodeInto(symbols, bytesAt(text, length));
+    const vectors = halves * 2;
+    const text = vectors + (length - halves) * 4;
+    const out = reserve(scratch, text + length);
+    encoder.encodeInto(symbols, bytesAt(out + text, length));
+    wasm.lexer_halves(out + text, halves, out, halves);
     for (let range = 0, at = 0; range < ranges.length; at += ranges[range], range += 2) {
-      wasm.lexer_weights(text + at, ranges[range], ranges[range + 1], out + at * 4, ranges[range]);
+      wasm.lexer_weights(out + text + halves + at, ranges[range], ranges[range + 1], out + vectors + at * 4, ranges[range]);
     }
-    return new Float32Array(wasm.memory.buffer, out, length);
+    return [bytesAt(out, vectors), new Float32Array(wasm.memory.buffer, out + vectors, length - halves)];
   }
 
   return { createParts, layOut, weights, memory: wasm.memory };

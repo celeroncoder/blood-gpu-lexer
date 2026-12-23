@@ -4,6 +4,7 @@ import { brotliCompressSync, constants } from "node:zlib";
 
 import { build } from "esbuild";
 import { blood } from "./blood.js";
+import { writeModel } from "./shader.js";
 
 const path = (relative) => fileURLToPath(new URL(`../${relative}`, import.meta.url));
 
@@ -32,6 +33,7 @@ const bundle = (entry, outfile) => build({
 
 await rm(path("dist"), { recursive: true, force: true });
 await mkdir(path("build"), { recursive: true });
+await writeModel(new URL("../build/", import.meta.url));
 blood(["build", "lexer.root", "-o", "build/lexer.wasm", "--emit", "cdylib",
   "--target", "wasm32-unknown-unknown", "--opt", process.env.LEXER_OPT ?? "z"]);
 await bundle("src/index.js", "dist/index.js");

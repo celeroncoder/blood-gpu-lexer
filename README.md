@@ -70,10 +70,10 @@ explains the model. Here the first and last steps are Blood:
 flowchart LR
   A[Source string] -->|one byte per code unit| B[Split and pack features]
   B --> C[Lay out block tree]
-  C --> D[gpu-lexer's WGSL shaders]
-  D -->|labels, up to 8 chunks| E[Merge into spans]
+  C --> D["gpu-lexer's WGSL shaders"]
+  D -->|"labels, up to 8 chunks"| E[Merge into spans]
   E --> F[Span objects]
-  subgraph Blood, in wasm
+  subgraph kernel ["Blood, in wasm"]
     B
     C
     E

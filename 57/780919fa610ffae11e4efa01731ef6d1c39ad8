@@ -1,0 +1,118 @@
+.gitattributes
+  h_a40223b43c8a58 1-4
+.gitignore
+  h_a40223b43c8a58 1-4
+LICENSE
+  h_a40223b43c8a58 1-22
+README.md
+  h_a40223b43c8a58 1-171
+bench/browser.js
+  h_a40223b43c8a58 1-95
+bench/control-kernel.js
+  h_a40223b43c8a58 1-233
+bench/control.js
+  h_a40223b43c8a58 1-11
+bench/inputs.json
+  h_a40223b43c8a58 1-38
+bench/parse-worker.js
+  h_a40223b43c8a58 1-48
+bench/report.js
+  h_a40223b43c8a58 1-174
+bench/results.json
+  h_a40223b43c8a58 1
+bench/run.js
+  h_a40223b43c8a58 1-176
+demo/demo.js
+  h_a40223b43c8a58 1-87
+demo/index.html
+  h_a40223b43c8a58 1-60
+demo/serve.js
+  h_a40223b43c8a58 1-4
+docs/benchmarking.md
+  h_a40223b43c8a58 1-222
+docs/images/breakdown-dark.svg
+  h_a40223b43c8a58 1-23
+docs/images/breakdown-light.svg
+  h_a40223b43c8a58 1-23
+docs/images/cpu-preparation-dark.svg
+  h_a40223b43c8a58 1-86
+docs/images/cpu-preparation-light.svg
+  h_a40223b43c8a58 1-86
+docs/images/end-to-end-dark.svg
+  h_a40223b43c8a58 1-86
+docs/images/end-to-end-light.svg
+  h_a40223b43c8a58 1-86
+docs/results.md
+  h_a40223b43c8a58 1-125
+lexer/layout.blood
+  h_a40223b43c8a58 1-52
+lexer/lexer_tests.blood
+  h_a40223b43c8a58 1-104
+lexer/root.blood
+  h_a40223b43c8a58 1-49
+lexer/scan.blood
+  h_a40223b43c8a58 1-168
+lexer/spans.blood
+  h_a40223b43c8a58 1-37
+lexer/weights.blood
+  h_a40223b43c8a58 1-20
+package-lock.json
+  h_a40223b43c8a58 1-1501
+package.blood
+  h_a40223b43c8a58 1-10
+package.json
+  h_a40223b43c8a58 1-28
+scripts/blood.js
+  h_a40223b43c8a58 1-24
+scripts/build.js
+  h_a40223b43c8a58 1-47
+src/index.d.ts
+  h_a40223b43c8a58 1-26
+src/index.js
+  h_a40223b43c8a58 1-11
+src/kernel.js
+  h_a40223b43c8a58 1-116
+src/runtime.js
+  h_a40223b43c8a58 1-241
+src/spans.js
+  h_a40223b43c8a58 1-24
+test/browser.js
+  h_a40223b43c8a58 1-90
+test/kernel.test.js
+  h_a40223b43c8a58 1-161
+test/sources.js
+  h_a40223b43c8a58 1-82
+vendor/gpu-lexer/LICENSE
+  h_a40223b43c8a58 1-21
+vendor/gpu-lexer/README.md
+  h_a40223b43c8a58 1-5
+vendor/gpu-lexer/src/constants.js
+  h_a40223b43c8a58 1-20
+vendor/gpu-lexer/src/gpu.js
+  h_a40223b43c8a58 1-389
+vendor/gpu-lexer/src/index.d.ts
+  h_a40223b43c8a58 1-26
+vendor/gpu-lexer/src/index.js
+  h_a40223b43c8a58 1-9
+vendor/gpu-lexer/src/model.runtime.generated.js
+  h_a40223b43c8a58 1-5
+vendor/gpu-lexer/src/prepare-tree.js
+  h_a40223b43c8a58 1-163
+vendor/gpu-lexer/src/shader.min.generated.js
+  h_a40223b43c8a58 1-4
+vendor/gpu-lexer/src/spans.js
+  h_a40223b43c8a58 1-34
+vendor/gpu-lexer/src/weights.js
+  h_a40223b43c8a58 1-18
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "57780919fa610ffae11e4efa01731ef6d1c39ad8",
+  "prompts": {},
+  "humans": {
+    "h_a40223b43c8a58": {
+      "author": "Khushal Bhardwaj <khushalbhardwaj0111@gmail.com>"
+    }
+  }
+}

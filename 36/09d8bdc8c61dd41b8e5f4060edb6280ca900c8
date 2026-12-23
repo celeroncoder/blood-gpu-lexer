@@ -1,0 +1,14 @@
+README.md
+  h_a40223b43c8a58 73-74,76
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3609d8bdc8c61dd41b8e5f4060edb6280ca900c8",
+  "prompts": {},
+  "humans": {
+    "h_a40223b43c8a58": {
+      "author": "Khushal Bhardwaj <khushalbhardwaj0111@gmail.com>"
+    }
+  }
+}
